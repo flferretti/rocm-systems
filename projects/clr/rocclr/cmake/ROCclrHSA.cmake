@@ -22,11 +22,20 @@ if (AMD_COMPUTE_WIN)
   message("Roc CLR: " ${ROCCLR_SRC_DIR} "; HSA headers:" ${AMD_HSA_INCLUDE_DIR})
   target_include_directories(rocclr PUBLIC ${AMD_HSA_INCLUDE_DIR})
   target_include_directories(rocclr PUBLIC ${AMD_HSA_INCLUDE_DIR}/..)
-  # Build hsa-runtime64 as a subdirectory
+  # Build hsa-runtime64 as a static subdirectory, then restore the user's setting
+  if(DEFINED CACHE{BUILD_SHARED_LIBS})
+    set(_rocclr_saved_build_shared_libs "$CACHE{BUILD_SHARED_LIBS}")
+  endif()
   set(BUILD_SHARED_LIBS OFF CACHE BOOL "Build static libraries" FORCE)
   set(ROCM_PATCH_VERSION 99999 CACHE STRING "")
   add_subdirectory(${ROCCLR_SRC_DIR}/../../rocr-runtime hsa-runtime64)
-  set(BUILD_SHARED_LIBS ON CACHE BOOL "Build shared libraries" FORCE)
+  if(DEFINED _rocclr_saved_build_shared_libs)
+    set(BUILD_SHARED_LIBS "${_rocclr_saved_build_shared_libs}" CACHE BOOL
+        "Build the shared library" FORCE)
+    unset(_rocclr_saved_build_shared_libs)
+  else()
+    unset(BUILD_SHARED_LIBS CACHE)
+  endif()
   # Create alias target to match find_package() convention
   # The actual static library target is hsa-runtime64_static, with hsa-runtime64 being an INTERFACE wrapper
   if(TARGET hsa-runtime64_static AND NOT TARGET hsa-runtime64::hsa-runtime64_static)
